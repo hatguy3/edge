@@ -1,0 +1,62 @@
+name: ios-unsigned
+
+# Personal fork helper: build an unsigned iOS .ipa on a free macOS runner.
+# Not part of upstream's release pipeline. Trigger: every push to main, or manually.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Pinned to the version upstream's own release job uses.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.6'
+
+      # Crashlytics Xcode phase calls this; the script is `|| true`, but the
+      # official release job installs it too, so keep parity.
+      - name: Install flutterfire
+        run: dart pub global activate flutterfire_cli 1.4.0
+
+      - run: flutter pub get
+
+      # GoogleService-Info.plist is gitignored; the "Ensure GoogleService-Info.plist"
+      # build phase writes an inert placeholder when it is absent, so no secrets
+      # are needed. Firebase init is try/catch'd in lib/main.dart.
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+
+      # Same reason as upstream: the Watch companion cannot survive a per-user
+      # free-account resign, so drop it instead of shipping an IPA that fails install.
+      - name: Strip Watch companion
+        run: rm -rf build/ios/iphoneos/Runner.app/Watch
+
+      - name: Package unsigned IPA
+        id: ipa
+        run: |
+          set -euo pipefail
+          cd build/ios/iphoneos
+          mkdir -p Payload
+          cp -R Runner.app Payload/Runner.app
+          IPA="$GITHUB_WORKSPACE/openstrap-edge-unsigned.ipa"
+          zip -qry "$IPA" Payload
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openstrap-edge-unsigned
+          path: ${{ steps.ipa.outputs.ipa }}
+          if-no-files-found: error
+          retention-days: 30
