@@ -13,25 +13,14 @@ permissions:
 
 jobs:
   ios:
-    # macOS arm64 (macos-latest) is heavily contended and the first run died
-    # waiting for a runner. The x64 image has Xcode 26.3 and spare capacity.
-    runs-on: macos-15-intel
+    # macos-latest (macOS 26 / arm64). GitHub-hosted macOS capacity has been
+    # flaky since Nov 2026; retries are handled outside the workflow.
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Select Xcode 26.3
-        run: |
-          set -euo pipefail
-          for x in /Applications/Xcode_26.3.app /Applications/Xcode_26.2.app /Applications/Xcode_26.1.app /Applications/Xcode_26.0.app; do
-            if [ -d "$x" ]; then
-              sudo xcode-select -s "$x"
-              break
-            fi
-          done
-          xcodebuild -version
 
       # Pinned to the version upstream's own release job uses.
       - uses: subosito/flutter-action@v2
