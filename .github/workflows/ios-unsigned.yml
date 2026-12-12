@@ -13,9 +13,10 @@ permissions:
 
 jobs:
   ios:
-    # macos-latest (macOS 26 / arm64). GitHub-hosted macOS capacity has been
-    # flaky since Nov 2026; retries are handled outside the workflow.
-    runs-on: macos-latest
+    # xcode-27 (macOS 27 preview image) is what upstream's release job uses;
+    # its pool has been acquiring runners while macos-latest/macos-*-intel sit
+    # in the Nov 2026 capacity queue.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
